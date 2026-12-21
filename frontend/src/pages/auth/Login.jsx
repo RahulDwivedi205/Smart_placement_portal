@@ -14,11 +14,29 @@ const Login = () => {
     password: ''
   });
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [errors, setErrors] = useState({});
 
-  const { login } = useAuth();
+  const { login, startGuestDemo } = useAuth();
   const { showNotification } = useNotification();
   const navigate = useNavigate();
+
+  const handleTrySampleDrive = async () => {
+    setDemoLoading(true);
+    try {
+      const result = await startGuestDemo();
+      if (result.success) {
+        showNotification('Started isolated sample drive! Switch roles anytime from the top bar.', 'success');
+        navigate('/student/jobs');
+      } else {
+        showNotification(result.message || 'Could not start sample drive', 'error');
+      }
+    } catch (err) {
+      showNotification(getErrorMessage(err), 'error');
+    } finally {
+      setDemoLoading(false);
+    }
+  };
 
   const handleChange = (e) => {
     setFormData({
@@ -145,6 +163,20 @@ const Login = () => {
               >
                 Sign In
               </Button>
+
+              <div className="pt-2 border-t border-white border-opacity-20">
+                <Button
+                  type="button"
+                  onClick={handleTrySampleDrive}
+                  loading={demoLoading}
+                  className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-3 px-6 rounded-xl transition duration-200 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+                >
+                  Try a sample drive (Guest Demo)
+                </Button>
+                <p className="text-center text-white text-xs opacity-80 mt-2">
+                  Explore linked Student, Recruiter &amp; Officer views with fictional data — no account required.
+                </p>
+              </div>
 
               <div className="text-center">
                 <p className="text-white text-sm opacity-80">or continue with</p>

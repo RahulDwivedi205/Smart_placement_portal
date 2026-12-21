@@ -45,6 +45,27 @@ const jobSchema = new mongoose.Schema({
     type: Date,
     required: true
   },
+  deadlineTimezone: {
+    type: String,
+    default: 'Asia/Kolkata'
+  },
+  ruleVersion: {
+    type: Number,
+    default: 1
+  },
+  ruleChangeFlagged: {
+    type: Boolean,
+    default: false
+  },
+  previousEligibility: {
+    type: mongoose.Schema.Types.Mixed,
+    default: null
+  },
+  guestSessionId: {
+    type: String,
+    index: true,
+    default: null
+  },
   interviewProcess: [{
     round: { type: String, required: true },
     type: { 

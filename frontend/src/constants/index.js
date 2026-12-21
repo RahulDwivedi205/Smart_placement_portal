@@ -11,8 +11,11 @@ export const API_ENDPOINTS = {
     DASHBOARD: '/student/dashboard',
     PROFILE: '/student/profile',
     JOBS: '/student/jobs/eligible',
+    BROWSE_JOBS: '/student/jobs/browse',
     APPLICATIONS: '/student/applications',
     APPLY: (jobId) => `/student/jobs/${jobId}/apply`,
+    WITHDRAW: (applicationId) => `/student/applications/${applicationId}/withdraw`,
+    CORRECTIONS: '/student/eligibility-corrections',
     PRS: '/student/prs'
   },
   COMPANY: {
@@ -22,14 +25,28 @@ export const API_ENDPOINTS = {
     JOB: (jobId) => `/company/jobs/${jobId}`,
     APPLICATIONS: (jobId) => `/company/jobs/${jobId}/applications`,
     UPDATE_APPLICATION: (applicationId) => `/company/applications/${applicationId}/status`,
+    SCHEDULE_INTERVIEW: (applicationId) => `/company/applications/${applicationId}/interview`,
     DELETE_APPLICATION: (applicationId) => `/company/applications/${applicationId}`
   },
   ADMIN: {
     DASHBOARD: '/admin/dashboard',
     COMPANIES: '/admin/companies',
     APPLICATIONS: '/admin/applications',
+    EXPORT: '/admin/export',
+    CORRECT_APPLICATION: (applicationId) => `/admin/applications/${applicationId}/correct`,
+    CORRECTIONS: '/admin/eligibility-corrections',
+    REVIEW_CORRECTION: (id) => `/admin/eligibility-corrections/${id}`,
     STUDENTS: '/admin/students',
     ANALYTICS: '/admin/analytics'
+  },
+  NOTIFICATIONS: {
+    LIST: '/notifications',
+    READ: (id) => `/notifications/${id}/read`,
+    READ_ALL: '/notifications/read-all'
+  },
+  DEMO: {
+    SESSION: '/demo/session',
+    RESET: '/demo/reset'
   }
 };
 
@@ -67,7 +84,7 @@ export const USER_ROLES = {
   ADMIN: 'admin'
 };
 
-// Application Status
+// Application Status (8 valid workflow states)
 export const APPLICATION_STATUS = {
   APPLIED: 'applied',
   UNDER_REVIEW: 'under_review',
@@ -76,10 +93,18 @@ export const APPLICATION_STATUS = {
   INTERVIEW_COMPLETED: 'interview_completed',
   SELECTED: 'selected',
   REJECTED: 'rejected',
-  WITHDRAWN: 'withdrawn',
-  OFFER_EXTENDED: 'offer_extended',
-  OFFER_ACCEPTED: 'offer_accepted',
-  OFFER_DECLINED: 'offer_declined'
+  WITHDRAWN: 'withdrawn'
+};
+
+export const APPLICATION_STATUS_LABELS = {
+  applied: 'Applied',
+  under_review: 'Under review',
+  shortlisted: 'Shortlisted',
+  interview_scheduled: 'Interview scheduled',
+  interview_completed: 'Interview completed',
+  selected: 'Selected',
+  rejected: 'Rejected',
+  withdrawn: 'Withdrawn'
 };
 
 // Job Status

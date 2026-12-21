@@ -52,7 +52,15 @@ const studentProfileSchema = new mongoose.Schema({
   resume: {
     filename: String,
     path: String,
+    text: String,
+    version: { type: Number, default: 1 },
+    isSelfReported: { type: Boolean, default: false },
     uploadedAt: Date
+  },
+  guestSessionId: {
+    type: String,
+    index: true,
+    default: null
   },
   placementReadinessScore: {
     type: Number,

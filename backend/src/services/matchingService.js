@@ -1,39 +1,15 @@
+const SkillEvidenceService = require('./skillEvidenceService');
+
 class MatchingService {
-  // Calculate skill match score between student and job
-  static calculateSkillMatchScore(studentSkills, jobRequiredSkills) {
-    if (!jobRequiredSkills || jobRequiredSkills.length === 0) {
-      return 85; // Default score if no specific skills required
-    }
-
+  // Calculate skill match score between student and job (Priority 05: no hardcoded 70/85)
+  static calculateSkillMatchScore(studentSkills, jobRequiredSkills, resumeText = '') {
     const normalizedStudentSkills = this.normalizeSkills(studentSkills);
-    const normalizedJobSkills = this.normalizeSkills(jobRequiredSkills);
-
-    let matchedSkills = 0;
-    let partialMatches = 0;
-
-    normalizedJobSkills.forEach(jobSkill => {
-      const exactMatch = normalizedStudentSkills.find(studentSkill => 
-        studentSkill === jobSkill
-      );
-      
-      if (exactMatch) {
-        matchedSkills++;
-      } else {
-        // Check for partial matches (similar technologies)
-        const partialMatch = normalizedStudentSkills.find(studentSkill => 
-          this.isRelatedSkill(studentSkill, jobSkill)
-        );
-        if (partialMatch) {
-          partialMatches++;
-        }
-      }
-    });
-
-    // Calculate score: exact matches get full points, partial matches get half
-    const exactScore = (matchedSkills / normalizedJobSkills.length) * 70;
-    const partialScore = (partialMatches / normalizedJobSkills.length) * 30;
-    
-    return Math.min(100, Math.round(exactScore + partialScore));
+    const evidence = SkillEvidenceService.extractEvidence(
+      resumeText,
+      jobRequiredSkills || [],
+      normalizedStudentSkills
+    );
+    return evidence.score;
   }
 
   // Normalize skills for better matching

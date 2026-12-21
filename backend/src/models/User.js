@@ -22,6 +22,11 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: true
   },
+  guestSessionId: {
+    type: String,
+    index: true,
+    default: null
+  },
   lastLogin: {
     type: Date
   },

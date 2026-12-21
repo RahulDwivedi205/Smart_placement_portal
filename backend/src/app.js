@@ -80,6 +80,8 @@ app.use('/company', require('./routes/companyRoutes'));
 app.use('/admin', require('./routes/adminRoutes'));
 app.use('/jobs', require('./routes/jobRoutes'));
 app.use('/applications', require('./routes/applicationRoutes'));
+app.use('/notifications', require('./routes/notificationRoutes'));
+app.use('/demo', require('./routes/demoRoutes'));
 
 // Health check endpoint
 app.get('/health', (req, res) => {

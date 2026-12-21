@@ -1,361 +1,330 @@
-const User = require('../models/User');
 const StudentProfile = require('../models/StudentProfile');
 const Company = require('../models/Company');
 const Job = require('../models/Job');
 const Application = require('../models/Application');
-const InterviewRound = require('../models/InterviewRound');
+const EligibilityCorrectionRequest = require('../models/EligibilityCorrectionRequest');
+const ApplicationWorkflowService = require('../services/applicationWorkflowService');
+const ResponseHandler = require('../utils/responseHandler');
+const asyncHandler = require('../utils/asyncHandler');
+const { APPLICATION_STATUS } = require('../config/constants');
 
 class AdminController {
-  // Get admin dashboard analytics
-  static async getDashboardData(req, res) {
-    try {
-      // Basic counts
-      const totalStudents = await StudentProfile.countDocuments();
-      const totalCompanies = await Company.countDocuments();
-      const totalJobs = await Job.countDocuments();
-      const totalApplications = await Application.countDocuments();
+  // GET /admin/dashboard (Priority 04: consistent 'selected' count everywhere + denominators + filters)
+  static getDashboardData = asyncHandler(async (req, res) => {
+    const guestSessionId = req.user.guestSessionId || null;
+    const guestFilter = guestSessionId ? { guestSessionId } : { guestSessionId: null };
+    const { jobId, batch, stage } = req.query;
 
-      // Placement statistics
-      const placedStudents = await Application.countDocuments({ 
-        status: 'offer_accepted' 
-      });
-      const placementPercentage = totalStudents > 0 ? 
-        ((placedStudents / totalStudents) * 100).toFixed(2) : 0;
-
-      // Recent activity
-      const recentApplications = await Application.find()
-        .populate('studentId', 'personalInfo.name')
-        .populate('jobId', 'title')
-        .sort({ appliedAt: -1 })
-        .limit(10);
-
-      const recentJobs = await Job.find()
-        .populate('companyId', 'companyInfo.name')
-        .sort({ createdAt: -1 })
-        .limit(5);
-
-      // Branch-wise placement data
-      const placedStudentIds = await Application.find({ 
-        status: 'offer_accepted' 
-      }).distinct('studentId');
-
-      const branchStats = await StudentProfile.aggregate([
-        {
-          $group: {
-            _id: '$personalInfo.branch',
-            total: { $sum: 1 },
-            placed: {
-              $sum: {
-                $cond: [
-                  { $in: ['$userId', placedStudentIds] },
-                  1,
-                  0
-                ]
-              }
-            }
-          }
-        },
-        {
-          $project: {
-            branch: '$_id',
-            total: 1,
-            placed: 1,
-            percentage: {
-              $multiply: [
-                { $divide: ['$placed', '$total'] },
-                100
-              ]
-            }
-          }
-        }
-      ]);
-
-      // Company-wise hiring stats
-      const companyStats = await Job.aggregate([
-        {
-          $lookup: {
-            from: 'applications',
-            localField: '_id',
-            foreignField: 'jobId',
-            as: 'applications'
-          }
-        },
-        {
-          $lookup: {
-            from: 'companies',
-            localField: 'companyId',
-            foreignField: '_id',
-            as: 'company'
-          }
-        },
-        {
-          $unwind: '$company'
-        },
-        {
-          $group: {
-            _id: '$companyId',
-            companyName: { $first: '$company.companyInfo.name' },
-            totalJobs: { $sum: 1 },
-            totalApplications: { $sum: { $size: '$applications' } },
-            hired: {
-              $sum: {
-                $size: {
-                  $filter: {
-                    input: '$applications',
-                    cond: { $eq: ['$$this.status', 'offer_accepted'] }
-                  }
-                }
-              }
-            }
-          }
-        },
-        { $sort: { hired: -1 } },
-        { $limit: 10 }
-      ]);
-
-      // Monthly application trends
-      const monthlyTrends = await Application.aggregate([
-        {
-          $group: {
-            _id: {
-              year: { $year: '$appliedAt' },
-              month: { $month: '$appliedAt' }
-            },
-            applications: { $sum: 1 },
-            offers: {
-              $sum: {
-                $cond: [
-                  { $eq: ['$status', 'offer_extended'] },
-                  1,
-                  0
-                ]
-              }
-            }
-          }
-        },
-        { $sort: { '_id.year': 1, '_id.month': 1 } },
-        { $limit: 12 }
-      ]);
-
-      res.json({
-        success: true,
-        data: {
-          overview: {
-            totalStudents,
-            totalCompanies,
-            totalJobs,
-            totalApplications,
-            placedStudents,
-            placementPercentage
-          },
-          recentActivity: {
-            applications: recentApplications,
-            jobs: recentJobs
-          },
-          analytics: {
-            branchStats,
-            companyStats,
-            monthlyTrends
-          }
-        }
-      });
-    } catch (error) {
-      res.status(500).json({ 
-        success: false,
-        message: error.message 
-      });
+    const totalStudentsQuery = { ...guestFilter };
+    if (batch) {
+      totalStudentsQuery['personalInfo.batch'] = Number(batch);
     }
-  }
 
-  // Helper method to get placed student IDs
-  static async getPlacedStudentIds() {
-    const placedApplications = await Application.find({ 
-      status: 'offer_accepted' 
-    }).distinct('studentId');
-    return placedApplications;
-  }
+    const totalStudents = await StudentProfile.countDocuments(totalStudentsQuery);
+    const totalCompanies = await Company.countDocuments(guestFilter);
+    const totalJobs = await Job.countDocuments(guestFilter);
 
-  // Get all students with filters
-  static async getStudents(req, res) {
-    try {
-      const { page = 1, limit = 20, branch, batch, search } = req.query;
-      const query = {};
+    const appQuery = { ...guestFilter };
+    if (jobId) appQuery.jobId = jobId;
+    if (stage && stage !== 'all') appQuery.status = stage;
 
-      if (branch) query['personalInfo.branch'] = branch;
-      if (batch) query['personalInfo.batch'] = batch;
-      if (search) {
-        query['$or'] = [
-          { 'personalInfo.name': { $regex: search, $options: 'i' } },
-          { 'personalInfo.rollNumber': { $regex: search, $options: 'i' } }
-        ];
-      }
+    let applications = await Application.find(appQuery)
+      .select('-internalNotes')
+      .populate('studentId', 'personalInfo academics')
+      .populate('jobId', 'jobDetails ruleVersion ruleChangeFlagged')
+      .populate('companyId', 'companyInfo')
+      .sort({ appliedAt: -1 });
 
-      const students = await StudentProfile.find(query)
-        .populate('userId', 'email')
-        .sort({ 'personalInfo.name': 1 })
-        .limit(limit * 1)
-        .skip((page - 1) * limit);
-
-      const total = await StudentProfile.countDocuments(query);
-
-      res.json({
-        students,
-        totalPages: Math.ceil(total / limit),
-        currentPage: page,
-        total
-      });
-    } catch (error) {
-      res.status(500).json({ message: error.message });
-    }
-  }
-
-  // Get all companies
-  static async getCompanies(req, res) {
-    try {
-      const { page = 1, limit = 20, search } = req.query;
-      const query = {};
-
-      if (search) {
-        query['companyInfo.name'] = { $regex: search, $options: 'i' };
-      }
-
-      const companies = await Company.find(query)
-        .populate('userId', 'email')
-        .sort({ 'companyInfo.name': 1 })
-        .limit(limit * 1)
-        .skip((page - 1) * limit);
-
-      const total = await Company.countDocuments(query);
-
-      res.json({
-        companies,
-        totalPages: Math.ceil(total / limit),
-        currentPage: page,
-        total
-      });
-    } catch (error) {
-      res.status(500).json({ message: error.message });
-    }
-  }
-
-  // Get all jobs with filters
-  static async getJobs(req, res) {
-    try {
-      const { page = 1, limit = 20, status, company, search } = req.query;
-      const query = {};
-
-      if (status) query.status = status;
-      if (search) {
-        query['$or'] = [
-          { title: { $regex: search, $options: 'i' } },
-          { description: { $regex: search, $options: 'i' } }
-        ];
-      }
-
-      let jobs = Job.find(query)
-        .populate('companyId', 'companyInfo.name')
-        .sort({ createdAt: -1 })
-        .limit(limit * 1)
-        .skip((page - 1) * limit);
-
-      if (company) {
-        jobs = jobs.populate({
-          path: 'companyId',
-          match: { 'companyInfo.name': { $regex: company, $options: 'i' } }
-        });
-      }
-
-      const jobResults = await jobs;
-      const total = await Job.countDocuments(query);
-
-      res.json({
-        jobs: jobResults,
-        totalPages: Math.ceil(total / limit),
-        currentPage: page,
-        total
-      });
-    } catch (error) {
-      res.status(500).json({ message: error.message });
-    }
-  }
-
-  // Approve/reject company
-  static async updateCompanyStatus(req, res) {
-    try {
-      const { companyId } = req.params;
-      const { status } = req.body;
-
-      const company = await Company.findByIdAndUpdate(
-        companyId,
-        { 'companyInfo.verificationStatus': status },
-        { new: true }
+    if (batch) {
+      applications = applications.filter(
+        (app) => Number(app.studentId?.personalInfo?.batch) === Number(batch)
       );
+    }
 
-      if (!company) {
-        return res.status(404).json({ message: 'Company not found' });
+    const totalApplications = applications.length;
+    const selectedApps = applications.filter(
+      (app) => app.status === APPLICATION_STATUS.SELECTED
+    );
+    const selectedApplications = selectedApps.length;
+    const uniqueSelectedStudents = new Set(
+      selectedApps.map((app) => (app.studentId?._id || app.studentId).toString())
+    ).size;
+
+    const interviewsScheduled = applications.filter(
+      (app) => app.status === APPLICATION_STATUS.INTERVIEW_SCHEDULED
+    ).length;
+
+    const placementPercentage =
+      totalStudents > 0
+        ? Number(((uniqueSelectedStudents / totalStudents) * 100).toFixed(2))
+        : 0;
+
+    // Branch-wise stats using StudentProfile._id
+    const allStudents = await StudentProfile.find(totalStudentsQuery);
+    const selectedStudentIdSet = new Set(
+      selectedApps.map((app) => (app.studentId?._id || app.studentId).toString())
+    );
+    const branchMap = {};
+    for (const st of allStudents) {
+      const br = st.personalInfo?.branch || 'OTHER';
+      if (!branchMap[br]) branchMap[br] = { branch: br, total: 0, placed: 0 };
+      branchMap[br].total += 1;
+      if (selectedStudentIdSet.has(st._id.toString())) {
+        branchMap[br].placed += 1;
       }
-
-      res.json(company);
-    } catch (error) {
-      res.status(500).json({ message: error.message });
     }
-  }
+    const branchStats = Object.values(branchMap).map((b) => ({
+      ...b,
+      percentage: b.total > 0 ? Number(((b.placed / b.total) * 100).toFixed(1)) : 0
+    }));
 
-  // Get placement analytics
-  static async getPlacementAnalytics(req, res) {
-    try {
-      // Skill-wise hiring trends
-      const skillTrends = await Job.aggregate([
-        { $unwind: '$eligibility.requiredSkills' },
-        {
-          $group: {
-            _id: '$eligibility.requiredSkills',
-            count: { $sum: 1 }
-          }
+    const flaggedJobs = await Job.find({ ...guestFilter, ruleChangeFlagged: true })
+      .populate('companyId', 'companyInfo.name');
+
+    const pendingCorrections = await EligibilityCorrectionRequest.countDocuments({
+      ...guestFilter,
+      status: 'pending'
+    });
+
+    return ResponseHandler.success(
+      res,
+      {
+        overview: {
+          totalStudents,
+          totalCompanies,
+          totalJobs,
+          totalApplications,
+          selectedApplications,
+          uniqueSelectedStudents,
+          placedStudents: uniqueSelectedStudents,
+          interviewsScheduled,
+          placementPercentage,
+          pendingCorrections
         },
-        { $sort: { count: -1 } },
-        { $limit: 20 }
-      ]);
+        branchStats,
+        flaggedJobs,
+        recentApplications: applications.slice(0, 10)
+      },
+      'Admin dashboard retrieved successfully'
+    );
+  });
 
-      // Salary distribution
-      const salaryDistribution = await Job.aggregate([
-        {
-          $group: {
-            _id: {
-              $switch: {
-                branches: [
-                  { case: { $lt: ['$package.ctc', 500000] }, then: '0-5 LPA' },
-                  { case: { $lt: ['$package.ctc', 1000000] }, then: '5-10 LPA' },
-                  { case: { $lt: ['$package.ctc', 1500000] }, then: '10-15 LPA' },
-                  { case: { $lt: ['$package.ctc', 2000000] }, then: '15-20 LPA' }
-                ],
-                default: '20+ LPA'
-              }
-            },
-            count: { $sum: 1 }
-          }
-        }
-      ]);
+  // GET /admin/applications - drill-down list (excludes private internalNotes)
+  static getApplications = asyncHandler(async (req, res) => {
+    const guestSessionId = req.user.guestSessionId || null;
+    const guestFilter = guestSessionId ? { guestSessionId } : { guestSessionId: null };
+    const { jobId, batch, stage } = req.query;
 
-      // Interview success rates
-      const interviewStats = await InterviewRound.aggregate([
-        {
-          $group: {
-            _id: '$status',
-            count: { $sum: 1 }
-          }
-        }
-      ]);
+    const query = { ...guestFilter };
+    if (jobId) query.jobId = jobId;
+    if (stage && stage !== 'all') query.status = stage;
 
-      res.json({
-        skillTrends,
-        salaryDistribution,
-        interviewStats
-      });
-    } catch (error) {
-      res.status(500).json({ message: error.message });
+    let applications = await Application.find(query)
+      .select('-internalNotes')
+      .populate('studentId', 'personalInfo academics')
+      .populate('jobId', 'jobDetails ruleVersion ruleChangeFlagged')
+      .populate('companyId', 'companyInfo')
+      .populate('interviewRounds')
+      .sort({ appliedAt: -1 });
+
+    if (batch) {
+      applications = applications.filter(
+        (app) => Number(app.studentId?.personalInfo?.batch) === Number(batch)
+      );
     }
-  }
+
+    return ResponseHandler.success(res, applications, 'Applications retrieved successfully');
+  });
+
+  // GET /admin/export - export only needed fields (CSV or JSON)
+  static exportApplications = asyncHandler(async (req, res) => {
+    const guestSessionId = req.user.guestSessionId || null;
+    const guestFilter = guestSessionId ? { guestSessionId } : { guestSessionId: null };
+    const { jobId, stage, format = 'csv' } = req.query;
+
+    const query = { ...guestFilter };
+    if (jobId) query.jobId = jobId;
+    if (stage && stage !== 'all') query.status = stage;
+
+    const applications = await Application.find(query)
+      .select('-internalNotes')
+      .populate('studentId', 'personalInfo academics')
+      .populate('jobId', 'jobDetails')
+      .populate('companyId', 'companyInfo')
+      .sort({ appliedAt: -1 });
+
+    const rows = applications.map((app) => ({
+      receiptId: app.receiptId || '',
+      studentName: `${app.studentId?.personalInfo?.firstName || ''} ${app.studentId?.personalInfo?.lastName || ''}`.trim(),
+      rollNumber: app.studentId?.personalInfo?.rollNumber || '',
+      branch: app.studentId?.personalInfo?.branch || '',
+      batch: app.studentId?.personalInfo?.batch || '',
+      cgpa: app.studentId?.academics?.cgpa ?? '',
+      companyName: app.companyId?.companyInfo?.name || '',
+      jobTitle: app.jobId?.jobDetails?.title || '',
+      status: app.status,
+      appliedAt: app.appliedAt ? new Date(app.appliedAt).toISOString() : ''
+    }));
+
+    if (format === 'json') {
+      return ResponseHandler.success(res, rows, 'Export generated');
+    }
+
+    const headers = [
+      'receiptId',
+      'studentName',
+      'rollNumber',
+      'branch',
+      'batch',
+      'cgpa',
+      'companyName',
+      'jobTitle',
+      'status',
+      'appliedAt'
+    ];
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const csvLines = [
+      headers.join(','),
+      ...rows.map((r) => headers.map((h) => escapeCsv(r[h])).join(','))
+    ];
+
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="placement-drive-export.csv"');
+    return res.send(csvLines.join('\n'));
+  });
+
+  // POST /admin/applications/:applicationId/correct - officer correction with reason & reference
+  static correctApplicationState = asyncHandler(async (req, res) => {
+    const { applicationId } = req.params;
+    const { nextState, reason, referenceEventId } = req.body || {};
+
+    const application = await Application.findById(applicationId)
+      .populate('studentId')
+      .populate('jobId');
+
+    if (!application) {
+      return ResponseHandler.notFound(res, 'Application not found');
+    }
+
+    try {
+      await ApplicationWorkflowService.transitionApplication({
+        application,
+        nextState,
+        actorUser: req.user,
+        reason,
+        isOfficerCorrection: true,
+        referenceEventId
+      });
+    } catch (err) {
+      return res.status(err.statusCode || 400).json({
+        success: false,
+        message: err.message
+      });
+    }
+
+    return ResponseHandler.success(res, application, 'Application state corrected by placement officer');
+  });
+
+  static getStudents = asyncHandler(async (req, res) => {
+    const guestSessionId = req.user.guestSessionId || null;
+    const guestFilter = guestSessionId ? { guestSessionId } : { guestSessionId: null };
+    const students = await StudentProfile.find(guestFilter)
+      .populate('userId', 'email isActive')
+      .sort({ createdAt: -1 });
+    return ResponseHandler.success(res, students, 'Students retrieved successfully');
+  });
+
+  static getCompanies = asyncHandler(async (req, res) => {
+    const guestSessionId = req.user.guestSessionId || null;
+    const guestFilter = guestSessionId ? { guestSessionId } : { guestSessionId: null };
+    const companies = await Company.find(guestFilter)
+      .populate('userId', 'email isActive')
+      .sort({ createdAt: -1 });
+    return ResponseHandler.success(res, companies, 'Companies retrieved successfully');
+  });
+
+  static updateCompanyStatus = asyncHandler(async (req, res) => {
+    const { companyId } = req.params;
+    const { isVerified } = req.body;
+
+    const company = await Company.findByIdAndUpdate(
+      companyId,
+      {
+        isVerified: Boolean(isVerified),
+        verifiedAt: isVerified ? new Date() : null,
+        verifiedBy: isVerified ? req.user._id : null
+      },
+      { new: true }
+    );
+
+    if (!company) {
+      return ResponseHandler.notFound(res, 'Company not found');
+    }
+
+    return ResponseHandler.success(
+      res,
+      company,
+      `Company ${isVerified ? 'verified' : 'unverified'} successfully`
+    );
+  });
+
+  static getJobs = asyncHandler(async (req, res) => {
+    const guestSessionId = req.user.guestSessionId || null;
+    const guestFilter = guestSessionId ? { guestSessionId } : { guestSessionId: null };
+    const jobs = await Job.find(guestFilter)
+      .populate('companyId', 'companyInfo.name isVerified')
+      .sort({ createdAt: -1 });
+    return ResponseHandler.success(res, jobs, 'Jobs retrieved successfully');
+  });
+
+  static getEligibilityCorrections = asyncHandler(async (req, res) => {
+    const guestSessionId = req.user.guestSessionId || null;
+    const guestFilter = guestSessionId ? { guestSessionId } : { guestSessionId: null };
+    const requests = await EligibilityCorrectionRequest.find(guestFilter)
+      .populate('studentId', 'personalInfo academics')
+      .populate('jobId', 'jobDetails')
+      .sort({ createdAt: -1 });
+    return ResponseHandler.success(res, requests, 'Correction requests retrieved');
+  });
+
+  static reviewEligibilityCorrection = asyncHandler(async (req, res) => {
+    const { id } = req.params;
+    const { status, reviewNote } = req.body || {};
+    if (!['approved', 'rejected'].includes(status)) {
+      return ResponseHandler.badRequest(res, 'Status must be approved or rejected');
+    }
+
+    const request = await EligibilityCorrectionRequest.findById(id);
+    if (!request) {
+      return ResponseHandler.notFound(res, 'Correction request not found');
+    }
+
+    request.status = status;
+    request.reviewNote = reviewNote || '';
+    request.reviewedBy = req.user._id;
+    request.reviewedAt = new Date();
+    await request.save();
+
+    if (status === 'approved' && request.requestedValue) {
+      const student = await StudentProfile.findById(request.studentId);
+      if (student) {
+        if (request.field === 'cgpa' || request.field === 'academics.cgpa') {
+          student.academics.cgpa = Number(request.requestedValue);
+        } else if (request.field === 'backlogs' || request.field === 'academics.backlogs') {
+          student.academics.backlogs = Number(request.requestedValue);
+        } else if (request.field === 'batch' || request.field === 'personalInfo.batch') {
+          student.personalInfo.batch = Number(request.requestedValue);
+        }
+        await student.save();
+      }
+    }
+
+    return ResponseHandler.success(res, request, `Correction request ${status}`);
+  });
+
+  static getPlacementAnalytics = asyncHandler(async (req, res) => {
+    return AdminController.getDashboardData(req, res);
+  });
 }
 
 module.exports = AdminController;

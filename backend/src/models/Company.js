@@ -42,6 +42,11 @@ const companySchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  guestSessionId: {
+    type: String,
+    index: true,
+    default: null
+  },
   verifiedAt: Date,
   verifiedBy: {
     type: mongoose.Schema.Types.ObjectId,
