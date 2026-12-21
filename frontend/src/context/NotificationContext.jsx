@@ -59,10 +59,15 @@ export const NotificationProvider = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
 
   const addNotification = useCallback((notification) => {
+    // Only show error popups; suppress routine success/info/warning popups in top-right
+    if (notification.type !== 'error') {
+      return null;
+    }
+
     const id = Date.now() + Math.random();
     const newNotification = {
       id,
-      type: 'info',
+      type: 'error',
       duration: 5000,
       ...notification
     };
