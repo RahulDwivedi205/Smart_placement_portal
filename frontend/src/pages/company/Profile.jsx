@@ -51,36 +51,35 @@ const CompanyProfile = () => {
     try {
       setLoading(true);
       const response = await api.get('/company/profile');
-      console.log('Profile response:', response.data);
-      
-      if (response.data && !response.data.message) {
+      const profileData = response.data?.data || response.data;
+      if (profileData && profileData._id) {
         setProfile({
           companyInfo: {
-            name: response.data.companyInfo?.name || '',
-            industry: response.data.companyInfo?.industry || '',
-            size: response.data.companyInfo?.size || '',
-            website: response.data.companyInfo?.website || '',
-            description: response.data.companyInfo?.description || '',
-            headquarters: response.data.companyInfo?.headquarters || '',
-            founded: response.data.companyInfo?.founded || ''
+            name: profileData.companyInfo?.name || '',
+            industry: profileData.companyInfo?.industry || '',
+            size: profileData.companyInfo?.size || '',
+            website: profileData.companyInfo?.website || '',
+            description: profileData.companyInfo?.description || '',
+            headquarters: profileData.companyInfo?.headquarters || '',
+            founded: profileData.companyInfo?.founded || ''
           },
           hrDetails: {
-            name: response.data.hrDetails?.name || '',
-            designation: response.data.hrDetails?.designation || '',
-            phone: response.data.hrDetails?.phone || '',
-            alternateEmail: response.data.hrDetails?.alternateEmail || ''
+            name: profileData.hrDetails?.name || '',
+            designation: profileData.hrDetails?.designation || '',
+            phone: profileData.hrDetails?.phone || '',
+            alternateEmail: profileData.hrDetails?.alternateEmail || ''
           },
           companyStats: {
-            totalHires: response.data.companyStats?.totalHires || 0,
-            averagePackage: response.data.companyStats?.averagePackage || '',
-            successRate: response.data.companyStats?.successRate || 0,
-            rating: response.data.companyStats?.rating || 0
+            totalHires: profileData.companyStats?.totalHires || 0,
+            averagePackage: profileData.companyStats?.averagePackage || '',
+            successRate: profileData.companyStats?.successRate || 0,
+            rating: profileData.companyStats?.rating || 0
           },
           preferences: {
-            preferredBranches: response.data.preferences?.preferredBranches || [],
-            minimumCGPA: response.data.preferences?.minimumCGPA || 6.0,
-            allowBacklogs: response.data.preferences?.allowBacklogs || false,
-            maxBacklogs: response.data.preferences?.maxBacklogs || 0
+            preferredBranches: profileData.preferences?.preferredBranches || [],
+            minimumCGPA: profileData.preferences?.minimumCGPA || 6.0,
+            allowBacklogs: profileData.preferences?.allowBacklogs || false,
+            maxBacklogs: profileData.preferences?.maxBacklogs || 0
           }
         });
         setError('');

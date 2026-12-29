@@ -106,7 +106,7 @@ const Profile = () => {
     try {
       const response = await api.get('/student/prs');
       if (response.data.success) {
-        setPrsData(response.data);
+        setPrsData(response.data.data || response.data);
       }
     } catch (err) {
       console.error('Failed to load PRS data:', err);
