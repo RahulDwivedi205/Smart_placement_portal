@@ -16,6 +16,7 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState('');
 
   const { login, startGuestDemo } = useAuth();
   const { showNotification } = useNotification();
@@ -23,16 +24,17 @@ const Login = () => {
 
   const handleTrySampleDrive = async () => {
     setDemoLoading(true);
+    setFormError('');
     try {
       const result = await startGuestDemo();
       if (result.success) {
         showNotification('Started isolated sample drive! Switch roles anytime from the top bar.', 'success');
         navigate('/student/jobs');
       } else {
-        showNotification(result.message || 'Could not start sample drive', 'error');
+        setFormError(result.message || 'Could not start sample drive');
       }
     } catch (err) {
-      showNotification(getErrorMessage(err), 'error');
+      setFormError(getErrorMessage(err));
     } finally {
       setDemoLoading(false);
     }
@@ -75,6 +77,7 @@ const Login = () => {
     if (!validateForm()) return;
 
     setLoading(true);
+    setFormError('');
     
     try {
       const result = await login(formData.email, formData.password);
@@ -83,11 +86,11 @@ const Login = () => {
         showNotification('Login successful!', 'success');
         navigate(`/${result.user.role}`);
       } else {
-        showNotification(result.message, 'error');
+        setFormError(result.message || 'Login failed');
       }
     } catch (error) {
       const errorMessage = getErrorMessage(error);
-      showNotification(errorMessage, 'error');
+      setFormError(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -122,6 +125,11 @@ const Login = () => {
           </div>
 
           <div className="bg-white bg-opacity-10 backdrop-blur-md rounded-3xl p-8 shadow-2xl border border-white border-opacity-20">
+            {formError && (
+              <div className="mb-4 rounded-xl bg-red-500/20 border border-red-300/60 px-4 py-2.5 text-sm text-red-100">
+                {formError}
+              </div>
+            )}
             <form onSubmit={handleSubmit} className="space-y-6">
               <div>
                 <label className="block text-white text-sm font-medium mb-2">Email</label>
@@ -154,9 +162,8 @@ const Login = () => {
                 <button
                   type="button"
                   onClick={() =>
-                    showNotification(
-                      'Please contact your campus placement officer to reset your password, or use "Try a sample drive" below.',
-                      'error'
+                    setFormError(
+                      'Please contact your campus placement officer to reset your password, or use "Try a sample drive" below.'
                     )
                   }
                   className="text-white text-sm opacity-80 hover:opacity-100 underline"

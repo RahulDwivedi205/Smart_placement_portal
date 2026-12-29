@@ -58,30 +58,8 @@ const NotificationItem = ({ notification, onRemove }) => {
 export const NotificationProvider = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
 
-  const addNotification = useCallback((notification) => {
-    // Only show error popups; suppress routine success/info/warning popups in top-right
-    if (notification.type !== 'error') {
-      return null;
-    }
-
-    const id = Date.now() + Math.random();
-    const newNotification = {
-      id,
-      type: 'error',
-      duration: 5000,
-      ...notification
-    };
-
-    setNotifications(prev => [...prev, newNotification]);
-
-    // Auto remove after duration
-    if (newNotification.duration > 0) {
-      setTimeout(() => {
-        removeNotification(id);
-      }, newNotification.duration);
-    }
-
-    return id;
+  const addNotification = useCallback(() => {
+    return null;
   }, []);
 
   const removeNotification = useCallback((id) => {
