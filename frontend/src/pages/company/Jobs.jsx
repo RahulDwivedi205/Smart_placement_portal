@@ -28,7 +28,8 @@ const Jobs = () => {
     try {
       setLoading(true);
       const response = await api.get('/company/jobs');
-      setJobs(response.data || []);
+      const list = response.data?.data || response.data || [];
+      setJobs(Array.isArray(list) ? list : []);
       setError('');
     } catch (err) {
       console.error('Failed to fetch jobs:', err);

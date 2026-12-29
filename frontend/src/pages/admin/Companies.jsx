@@ -48,13 +48,13 @@ const Companies = () => {
 
   const handleStatusUpdate = async (companyId, status) => {
     try {
-      const response = await api.put(`/admin/companies/${companyId}/status`, { status });
+      const isVerified = status === 'approved' || status === true;
+      const response = await api.put(`/admin/companies/${companyId}/status`, { isVerified });
       if (response.data.success) {
         fetchCompanies();
-        alert(`Company ${status} successfully!`);
       }
     } catch (err) {
-      alert('Failed to update company status');
+      setError('Failed to update company status');
       console.error(err);
     }
   };

@@ -285,15 +285,15 @@ const CompanyDashboard = () => {
             </Link>
             
             <Link
-              to="/company/analytics"
+              to="/company/applications"
               className="group flex items-center p-6 border-2 border-gray-200 rounded-xl hover:border-purple-300 hover:bg-purple-50 transition-all duration-200"
             >
               <div className="p-3 bg-purple-100 rounded-xl group-hover:bg-purple-200 transition-colors">
                 <ChartBarIcon className="h-8 w-8 text-purple-600" />
               </div>
               <div className="ml-4">
-                <h3 className="text-lg font-semibold text-gray-900">View Analytics</h3>
-                <p className="text-gray-600">Recruitment insights</p>
+                <h3 className="text-lg font-semibold text-gray-900">Review Applicants</h3>
+                <p className="text-gray-600">Inspect evidence &amp; book slots</p>
               </div>
             </Link>
           </div>

@@ -58,9 +58,9 @@ const Applications = () => {
 
   const fetchStats = async () => {
     try {
-      const response = await api.get('/admin/applications/stats');
+      const response = await api.get('/admin/dashboard');
       if (response.data.success) {
-        setStats(response.data.data);
+        setStats(response.data.data?.overview || null);
       }
     } catch (err) {
       console.error('Failed to load stats:', err);
@@ -69,34 +69,24 @@ const Applications = () => {
 
   const handleStatusUpdate = async (applicationId, status, feedback = '') => {
     try {
-      const response = await api.put(`/admin/applications/${applicationId}/status`, { 
-        status, 
-        feedback 
+      const reason = feedback?.trim() || `Officer correction to ${status}`;
+      const response = await api.post(`/admin/applications/${applicationId}/correct`, {
+        nextState: status,
+        reason
       });
       if (response.data.success) {
         fetchApplications();
         fetchStats();
-        alert(`Application ${status} successfully!`);
         setShowModal(false);
       }
     } catch (err) {
-      alert('Failed to update application status');
+      setError(err.response?.data?.message || 'Failed to correct application status');
       console.error(err);
     }
   };
 
-  const scheduleInterview = async (applicationId, interviewData) => {
-    try {
-      const response = await api.post(`/admin/applications/${applicationId}/interview`, interviewData);
-      if (response.data.success) {
-        fetchApplications();
-        alert('Interview scheduled successfully!');
-        setShowModal(false);
-      }
-    } catch (err) {
-      alert('Failed to schedule interview');
-      console.error(err);
-    }
+  const scheduleInterview = async () => {
+    setError('Interview slots are scheduled by the recruiter in the Recruiter Workspace.');
   };
 
   const openModal = (application) => {

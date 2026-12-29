@@ -59,37 +59,38 @@ const JobForm = () => {
     try {
       setLoading(true);
       const response = await api.get(`/company/jobs/${jobId}`);
-      if (response.data) {
+      const jobData = response.data?.data || response.data;
+      if (jobData) {
         setJob({
           jobDetails: {
-            title: response.data.jobDetails?.title || '',
-            description: response.data.jobDetails?.description || '',
-            location: response.data.jobDetails?.location || '',
-            type: response.data.jobDetails?.type || 'fulltime',
-            workMode: response.data.jobDetails?.workMode || 'onsite',
-            duration: response.data.jobDetails?.duration || ''
+            title: jobData.jobDetails?.title || '',
+            description: jobData.jobDetails?.description || '',
+            location: jobData.jobDetails?.location || '',
+            type: jobData.jobDetails?.type || 'fulltime',
+            workMode: jobData.jobDetails?.workMode || 'onsite',
+            duration: jobData.jobDetails?.duration || ''
           },
           package: {
-            ctc: response.data.package?.ctc || '',
-            baseSalary: response.data.package?.baseSalary || '',
-            stipend: response.data.package?.stipend || ''
+            ctc: jobData.package?.ctc || '',
+            baseSalary: jobData.package?.baseSalary || '',
+            stipend: jobData.package?.stipend || ''
           },
           eligibility: {
-            branches: response.data.eligibility?.branches || [],
-            minimumCGPA: response.data.eligibility?.minimumCGPA || 6.0,
-            allowBacklogs: response.data.eligibility?.allowBacklogs || false,
-            maxBacklogs: response.data.eligibility?.maxBacklogs || 0,
-            batch: response.data.eligibility?.batch || [],
-            requiredSkills: response.data.eligibility?.requiredSkills || []
+            branches: jobData.eligibility?.branches || [],
+            minimumCGPA: jobData.eligibility?.minimumCGPA || 6.0,
+            allowBacklogs: jobData.eligibility?.allowBacklogs || false,
+            maxBacklogs: jobData.eligibility?.maxBacklogs || 0,
+            batch: jobData.eligibility?.batch || [],
+            requiredSkills: jobData.eligibility?.requiredSkills || []
           },
           requirements: {
-            experience: response.data.requirements?.experience || '',
-            education: response.data.requirements?.education || '',
-            additionalRequirements: response.data.requirements?.additionalRequirements || []
+            experience: jobData.requirements?.experience || '',
+            education: jobData.requirements?.education || '',
+            additionalRequirements: jobData.requirements?.additionalRequirements || []
           },
-          applicationDeadline: response.data.applicationDeadline ? 
-            new Date(response.data.applicationDeadline).toISOString().split('T')[0] : '',
-          status: response.data.status || 'active'
+          applicationDeadline: jobData.applicationDeadline ? 
+            new Date(jobData.applicationDeadline).toISOString().split('T')[0] : '',
+          status: jobData.status || 'active'
         });
       }
     } catch (err) {

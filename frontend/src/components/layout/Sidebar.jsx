@@ -92,9 +92,12 @@ const Sidebar = () => {
           <div className="text-xs text-gray-600 mb-3">
             Check out our documentation and support resources.
           </div>
-          <button className="w-full bg-gradient-to-r from-blue-500 to-blue-600 text-white text-xs font-medium py-2 px-3 rounded-lg hover:from-blue-600 hover:to-blue-700 transition-all duration-200">
+          <a
+            href="mailto:placement-support@campusconnect.local?subject=CampusConnect%20Pro%20Support"
+            className="block text-center w-full bg-gradient-to-r from-blue-500 to-blue-600 text-white text-xs font-medium py-2 px-3 rounded-lg hover:from-blue-600 hover:to-blue-700 transition-all duration-200"
+          >
             Get Support
-          </button>
+          </a>
         </div>
       </div>
     </aside>
